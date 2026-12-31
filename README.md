@@ -2,9 +2,18 @@
 
 一个轻巧的 3D 桌面宠物：它待在固定大小的悬浮小窗里，会轻轻摇摆、摆动尾巴，不会在屏幕上到处乱跑。
 
-## 运行
+## 下载安装（无需安装 Node.js）
 
-需要安装 Node.js 和 npm：
+打开仓库的 [Releases 页面](https://github.com/huangtianyuanlaika/zhum/releases/latest)，下载对应系统的安装包：
+
+- Windows：运行 `.exe` 安装程序，按提示完成安装。
+- Linux：下载 `.deb` 安装包，用系统软件安装器打开。
+
+安装包已包含应用运行所需的 Electron 和程序文件，不需要另外安装 Node.js、npm 或 Three.js。
+
+## 开发运行
+
+开发运行需要 Node.js 和 npm：
 
 ```bash
 npm install
