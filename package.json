@@ -42,7 +42,7 @@
       "target": [
         "nsis"
       ],
-      "artifactName": "${productName}-${version}-Windows-${arch}.${ext}"
+      "artifactName": "Zhum-Desktop-Pet-${version}-Windows-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -63,7 +63,7 @@
         }
       ],
       "category": "Utility",
-      "artifactName": "${productName}-${version}-Linux-${arch}.${ext}"
+      "artifactName": "Zhum-Desktop-Pet-${version}-Linux-${arch}.${ext}"
     }
   }
 }
