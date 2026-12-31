@@ -25,7 +25,7 @@
         </button>
       </header>
 
-      <section class="scene" aria-label="一只会动的 3D 小猫">
+      <section class="scene" aria-label="会动的 3D 桌面宠物">
         <div class="scene-glow"></div>
         <canvas id="pet-canvas"></canvas>
         <div class="sparkle sparkle-one" aria-hidden="true">✦</div>
@@ -35,17 +35,35 @@
       <section class="hello">
         <div class="status">
           <span class="status-dot"></span>
-          <span>正在你身边陪伴</span>
+          <span id="pet-count-summary">1 位小伙伴正在陪伴你</span>
         </div>
         <h2>嗨，今天也辛苦啦！</h2>
         <p id="pet-message">伸个懒腰，再继续加油吧。</p>
+        <div class="pet-controls">
+          <div class="control-row">
+            <span class="control-label">选择样式</span>
+            <div class="choice-group" role="group" aria-label="选择宠物样式">
+              <button class="choice-button style-choice is-selected" type="button" data-style="cat" aria-pressed="true">🐱 小猫</button>
+              <button class="choice-button style-choice" type="button" data-style="bunny" aria-pressed="false">🐰 兔兔</button>
+              <button class="choice-button style-choice" type="button" data-style="dog" aria-pressed="false">🐶 小狗</button>
+            </div>
+          </div>
+          <div class="control-row">
+            <span class="control-label">宠物数量</span>
+            <div class="choice-group count-group" role="group" aria-label="选择宠物数量">
+              <button class="choice-button count-choice is-selected" type="button" data-count="1" aria-pressed="true">1</button>
+              <button class="choice-button count-choice" type="button" data-count="2" aria-pressed="false">2</button>
+              <button class="choice-button count-choice" type="button" data-count="3" aria-pressed="false">3</button>
+            </div>
+          </div>
+        </div>
       </section>
 
       <footer class="footer">
         <span class="footer-icon" aria-hidden="true">☁</span>
         <span>小小一角，刚刚好</span>
         <span class="footer-dot">·</span>
-        <span>不会乱跑</span>
+        <span>最多 3 只，不会乱跑</span>
       </footer>
     </main>
     <script src="../dist/renderer.js"></script>
