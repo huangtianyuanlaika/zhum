@@ -52,4 +52,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
-        run: gh release create "$RELEASE_TAG" release/* --title "$RELEASE_TAG" --generate-notes
+        run: gh release create "$RELEASE_TAG" release/*.deb release/*.exe --title "$RELEASE_TAG" --generate-notes
