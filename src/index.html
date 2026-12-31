@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self';"
+    />
+    <title>桌面小伙伴</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <main class="pet-window">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">✦</span>
+          <div>
+            <p class="eyebrow">YOUR LITTLE COMPANION</p>
+            <h1>桌面小伙伴</h1>
+          </div>
+        </div>
+        <button class="hide-button" type="button" aria-label="隐藏小伙伴" title="隐藏小伙伴">
+          <span aria-hidden="true">×</span>
+        </button>
+      </header>
+
+      <section class="scene" aria-label="一只会动的 3D 小猫">
+        <div class="scene-glow"></div>
+        <canvas id="pet-canvas"></canvas>
+        <div class="sparkle sparkle-one" aria-hidden="true">✦</div>
+        <div class="sparkle sparkle-two" aria-hidden="true">✧</div>
+      </section>
+
+      <section class="hello">
+        <div class="status">
+          <span class="status-dot"></span>
+          <span>正在你身边陪伴</span>
+        </div>
+        <h2>嗨，今天也辛苦啦！</h2>
+        <p id="pet-message">伸个懒腰，再继续加油吧。</p>
+      </section>
+
+      <footer class="footer">
+        <span class="footer-icon" aria-hidden="true">☁</span>
+        <span>小小一角，刚刚好</span>
+        <span class="footer-dot">·</span>
+        <span>不会乱跑</span>
+      </footer>
+    </main>
+    <script src="../dist/renderer.js"></script>
+  </body>
+</html>
