@@ -1,7 +1,7 @@
 {
   "name": "zhum-desktop-pet",
-  "version": "1.2.1",
-  "description": "A small 3D desktop companion that stays in its own floating window.",
+  "version": "2.0.0",
+  "description": "An animated 2D desktop pet that stays in a small transparent window.",
   "desktopName": "zhum-desktop-pet",
   "homepage": "https://github.com/huangtianyuanlaika/zhum",
   "repository": {
@@ -10,18 +10,13 @@
   },
   "main": "src/main.js",
   "scripts": {
-    "build": "esbuild src/renderer.js --bundle --format=iife --platform=browser --outfile=dist/renderer.js",
-    "start": "npm run build && electron .",
-    "package": "npm run build && electron-builder --publish never",
+    "start": "electron .",
+    "package": "electron-builder --publish never",
     "test": "node --check src/main.js && node --check src/preload.js && node --check src/renderer.js"
-  },
-  "dependencies": {
-    "three": "^0.188.0"
   },
   "devDependencies": {
     "electron": "^45.8.3",
-    "electron-builder": "^26.18.0",
-    "esbuild": "^0.28.2"
+    "electron-builder": "^26.18.0"
   },
   "overrides": {
     "minimatch": "^11.0.31",
@@ -35,8 +30,7 @@
       "output": "release"
     },
     "files": [
-      "src/**/*",
-      "dist/**/*"
+      "src/**/*"
     ],
     "win": {
       "target": [

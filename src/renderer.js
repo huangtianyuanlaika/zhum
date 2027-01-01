@@ -1,438 +1,254 @@
-import * as THREE from "three";
+const stage = document.querySelector("#pet-stage");
+const status = document.querySelector("#pet-status");
+const styles = new Set(["cat", "bunny", "dog"]);
+const petNames = { cat: "小猫", bunny: "兔兔", dog: "小狗" };
 
-const canvas = document.querySelector("#pet-canvas");
-const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(33, 1, 0.1, 100);
-camera.position.set(0, 0.12, 6.4);
-
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  alpha: true,
-  antialias: true,
-  powerPreference: "low-power"
-});
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setClearColor(0x000000, 0);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
-
-scene.add(new THREE.HemisphereLight(0xfff4df, 0x9b6b55, 2.2));
-
-const keyLight = new THREE.DirectionalLight(0xfff5e8, 3.2);
-keyLight.position.set(-3, 5, 6);
-scene.add(keyLight);
-
-const fillLight = new THREE.DirectionalLight(0xffba78, 1.4);
-fillLight.position.set(4, 1, 3);
-scene.add(fillLight);
-
-const sphereGeometry = new THREE.SphereGeometry(1, 32, 24);
-const catEarGeometry = new THREE.ConeGeometry(0.31, 0.63, 8);
-const bunnyEarGeometry = new THREE.ConeGeometry(0.2, 0.76, 8);
-const furStrandGeometry = new THREE.ConeGeometry(1, 1, 3);
-const sharedGeometries = new Set([sphereGeometry, catEarGeometry, bunnyEarGeometry, furStrandGeometry]);
-const cocoa = new THREE.MeshStandardMaterial({ color: 0x604331, roughness: 0.62 });
-const highlight = new THREE.MeshBasicMaterial({ color: 0xffffff });
-const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xfff8ed, roughness: 0.32 });
-const furTextureCanvas = document.createElement("canvas");
-furTextureCanvas.width = 256;
-furTextureCanvas.height = 256;
-const furTextureContext = furTextureCanvas.getContext("2d");
-furTextureContext.fillStyle = "#ffffff";
-furTextureContext.fillRect(0, 0, 256, 256);
-for (let strand = 0; strand < 1100; strand += 1) {
-  const x = Math.random() * 256;
-  const y = Math.random() * 256;
-  furTextureContext.strokeStyle = `rgba(105, 76, 51, ${0.015 + Math.random() * 0.035})`;
-  furTextureContext.lineWidth = 0.4 + Math.random() * 0.6;
-  furTextureContext.beginPath();
-  furTextureContext.moveTo(x, y);
-  furTextureContext.quadraticCurveTo(
-    x + Math.random() * 3 - 1.5,
-    y + 3,
-    x + Math.random() * 4 - 2,
-    y + 5 + Math.random() * 4
-  );
-  furTextureContext.stroke();
-}
-const furTexture = new THREE.CanvasTexture(furTextureCanvas);
-furTexture.colorSpace = THREE.SRGBColorSpace;
-furTexture.wrapS = THREE.RepeatWrapping;
-furTexture.wrapT = THREE.RepeatWrapping;
-const shadowCanvas = document.createElement("canvas");
-shadowCanvas.width = 128;
-shadowCanvas.height = 128;
-const shadowContext = shadowCanvas.getContext("2d");
-const shadowGradient = shadowContext.createRadialGradient(64, 64, 8, 64, 64, 64);
-shadowGradient.addColorStop(0, "rgba(77, 48, 34, 0.34)");
-shadowGradient.addColorStop(0.55, "rgba(77, 48, 34, 0.16)");
-shadowGradient.addColorStop(1, "rgba(77, 48, 34, 0)");
-shadowContext.fillStyle = shadowGradient;
-shadowContext.fillRect(0, 0, 128, 128);
-const shadowTexture = new THREE.CanvasTexture(shadowCanvas);
-shadowTexture.colorSpace = THREE.SRGBColorSpace;
-const shadowMaterial = new THREE.MeshBasicMaterial({
-  map: shadowTexture,
-  transparent: true,
-  opacity: 0.9,
-  depthWrite: false
-});
-
-function createFurMaterial(color) {
-  return new THREE.MeshPhysicalMaterial({
-    color,
-    map: furTexture,
-    roughness: 0.88,
-    sheen: 0.45,
-    sheenRoughness: 0.92,
-    sheenColor: new THREE.Color(color).multiplyScalar(1.12)
-  });
-}
-
-function createFiberMaterial(color) {
-  return new THREE.MeshStandardMaterial({
-    color: new THREE.Color(color).multiplyScalar(0.92),
-    roughness: 1
-  });
-}
-
-const coats = {
-  cat: {
-    fur: createFurMaterial(0xd38a4b),
-    fiber: createFiberMaterial(0xd38a4b),
-    belly: createFurMaterial(0xf0e3d1),
-    innerEar: new THREE.MeshStandardMaterial({ color: 0xc98a86, roughness: 0.76 }),
-    nose: new THREE.MeshStandardMaterial({ color: 0xb97672, roughness: 0.5 })
-  },
-  bunny: {
-    fur: createFurMaterial(0xf2e5d1),
-    fiber: createFiberMaterial(0xf2e5d1),
-    belly: createFurMaterial(0xfff4e3),
-    innerEar: new THREE.MeshStandardMaterial({ color: 0xe8999b, roughness: 0.72 }),
-    nose: new THREE.MeshStandardMaterial({ color: 0xe99398, roughness: 0.5 })
-  },
-  dog: {
-    fur: createFurMaterial(0xd79a5e),
-    fiber: createFiberMaterial(0xd79a5e),
-    belly: createFurMaterial(0xf3ddbd),
-    innerEar: new THREE.MeshStandardMaterial({ color: 0xb97858, roughness: 0.76 }),
-    nose: new THREE.MeshStandardMaterial({ color: 0x59463c, roughness: 0.48 })
-  }
-};
-
-function addSphere(parent, material, position, scale) {
-  const mesh = new THREE.Mesh(sphereGeometry, material);
-  mesh.position.set(...position);
-  mesh.scale.set(...scale);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
-}
-
-function addCurve(parent, points, radius, material) {
-  const curve = new THREE.CatmullRomCurve3(points.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
-  const mesh = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, radius, 6, false), material);
-  parent.add(mesh);
-  return mesh;
-}
-
-function addFur(parent, center, radii, material, count) {
-  const strands = new THREE.InstancedMesh(furStrandGeometry, material, count);
-  const position = new THREE.Vector3();
-  const normal = new THREE.Vector3();
-  const rotation = new THREE.Quaternion();
-  const scale = new THREE.Vector3();
-  const matrix = new THREE.Matrix4();
-  const up = new THREE.Vector3(0, 1, 0);
-
-  for (let index = 0; index < count; index += 1) {
-    const vertical = Math.random() * 2 - 1;
-    const angle = Math.random() * Math.PI * 2;
-    const horizontal = Math.sqrt(1 - vertical * vertical);
-    const x = horizontal * Math.cos(angle);
-    const z = horizontal * Math.sin(angle);
-    normal.set(x / radii[0], vertical / radii[1], z / radii[2]).normalize();
-    position.set(
-      center[0] + x * radii[0],
-      center[1] + vertical * radii[1],
-      center[2] + z * radii[2]
-    ).addScaledVector(normal, 0.012);
-    rotation.setFromUnitVectors(up, normal);
-    scale.set(0.0012 + Math.random() * 0.0008, 0.012 + Math.random() * 0.016, 0.0012 + Math.random() * 0.0008);
-    matrix.compose(position, rotation, scale);
-    strands.setMatrixAt(index, matrix);
-  }
-  strands.instanceMatrix.needsUpdate = true;
-  strands.frustumCulled = false;
-  parent.add(strands);
-  return strands;
-}
-
-function createPet(style) {
-  const coat = coats[style];
-  const root = new THREE.Group();
-  root.position.y = -0.07;
-
-  const body = new THREE.Group();
-  root.add(body);
-  const bodyRadii = style === "cat" ? [0.66, 0.86, 0.46] : [0.75, 0.84, 0.6];
-  addSphere(body, coat.fur, [0, -0.56, 0], bodyRadii);
-  addFur(body, [0, -0.56, 0], bodyRadii, coat.fiber, style === "cat" ? 1300 : 700);
-  if (style === "cat") {
-    addSphere(body, coat.fur, [0, -0.12, 0.03], [0.4, 0.5, 0.38]);
-    addSphere(body, coat.belly, [0, -0.32, 0.4], [0.28, 0.4, 0.08]);
-  } else {
-    addSphere(body, coat.belly, [0, -0.68, 0.51], [0.46, 0.55, 0.12]);
-  }
-
-  const paws = [];
-  if (style === "cat") {
-    for (const side of [-1, 1]) {
-      addSphere(body, coat.fur, [side * 0.38, -0.83, -0.08], [0.24, 0.37, 0.28]);
-      const leg = new THREE.Group();
-      leg.position.set(side * 0.27, -0.83, 0.42);
-      body.add(leg);
-      addSphere(leg, coat.fur, [0, -0.2, 0], [0.14, 0.35, 0.15]);
-      const paw = addSphere(leg, coat.belly, [0, -0.48, 0.06], [0.16, 0.12, 0.2]);
-      paws.push({ mesh: leg, side });
-      for (const toe of [-1, 0, 1]) {
-        addCurve(
-          leg,
-          [[toe * 0.055, -0.45, 0.235], [toe * 0.055, -0.51, 0.23]],
-          0.006,
-          coat.innerEar
-        );
-      }
-      addFur(leg, [0, -0.2, 0], [0.14, 0.35, 0.15], coat.fiber, 80);
-      paw.castShadow = true;
-
-      const rearLowerLeg = addSphere(body, coat.fur, [side * 0.45, -1.1, 0.12], [0.15, 0.29, 0.15]);
-      const rearPaw = addSphere(body, coat.belly, [side * 0.45, -1.34, 0.2], [0.17, 0.11, 0.19]);
-      rearLowerLeg.castShadow = true;
-      rearPaw.castShadow = true;
-    }
-  } else {
-    for (const x of [-0.43, 0.43]) {
-      const paw = addSphere(body, coat.belly, [x, -1.12, 0.13], [0.3, 0.19, 0.34]);
-      paw.rotation.z = x < 0 ? -0.12 : 0.12;
-      paws.push({ mesh: paw, side: x < 0 ? -1 : 1 });
-    }
-  }
-
-  const head = new THREE.Group();
-  head.position.set(0, style === "cat" ? 0.41 : 0.37, 0.04);
-  root.add(head);
-  const headRadii = style === "cat" ? [0.65, 0.54, 0.49] : [0.91, 0.76, 0.68];
-  addSphere(head, coat.fur, [0, 0, 0], headRadii);
-  addFur(head, [0, 0, 0], headRadii, coat.fiber, style === "cat" ? 1100 : 600);
-
-  const ears = [];
-  for (const side of [-1, 1]) {
-    if (style === "cat") {
-      const earPivot = new THREE.Group();
-      earPivot.position.set(side * 0.59, 0.31, -0.03);
-      head.add(earPivot);
-      const ear = new THREE.Mesh(catEarGeometry, coat.fur);
-      ear.position.set(0, 0.28, 0);
-      ear.rotation.z = -side * 0.2;
-      ear.rotation.y = Math.PI / 4;
-      ear.scale.set(1, 1, 0.58);
-      ear.castShadow = true;
-      earPivot.add(ear);
-
-      const earCenter = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 4), coat.innerEar);
-      earCenter.position.set(0, 0.3, 0.105);
-      earCenter.rotation.z = -side * 0.2;
-      earCenter.rotation.y = Math.PI / 4;
-      earCenter.scale.set(1, 1, 0.45);
-      earPivot.add(earCenter);
-      ears.push({ pivot: earPivot, side, floppy: false });
-    } else if (style === "bunny") {
-      const earPivot = new THREE.Group();
-      earPivot.position.set(side * 0.43, 0.31, -0.03);
-      head.add(earPivot);
-      const ear = new THREE.Mesh(bunnyEarGeometry, coat.fur);
-      ear.position.set(0, 0.38, 0);
-      ear.rotation.z = -side * 0.13;
-      ear.scale.set(0.85, 1, 0.7);
-      ear.castShadow = true;
-      earPivot.add(ear);
-
-      const inner = addSphere(earPivot, coat.innerEar, [0, 0.39, 0.11], [0.09, 0.29, 0.035]);
-      inner.rotation.z = -side * 0.13;
-      ears.push({ pivot: earPivot, side, floppy: false });
-    } else {
-      const earPivot = new THREE.Group();
-      earPivot.position.set(side * 0.63, 0.18, 0);
-      head.add(earPivot);
-      const ear = addSphere(earPivot, coat.fur, [side * 0.07, -0.1, 0.02], [0.22, 0.37, 0.16]);
-      ear.rotation.z = -side * 0.42;
-      const inner = addSphere(
-        earPivot,
-        coat.innerEar,
-        [side * 0.07, -0.12, 0.16],
-        [0.12, 0.25, 0.035]
-      );
-      inner.rotation.z = -side * 0.42;
-      ears.push({ pivot: earPivot, side, floppy: true });
-    }
-  }
-
-  if (style === "cat") {
-    for (const side of [-1, 1]) {
-      addSphere(head, coat.belly, [side * 0.14, -0.22, 0.48], [0.19, 0.14, 0.14]);
-    }
-    addSphere(head, coat.belly, [0, -0.08, 0.5], [0.25, 0.14, 0.08]);
-  } else if (style === "dog") {
-    for (const side of [-1, 1]) {
-      addSphere(head, coat.belly, [side * 0.17, -0.24, 0.64], [0.29, 0.2, 0.18]);
-    }
-  } else {
-    addSphere(head, coat.belly, [0, -0.23, 0.48], [0.49, 0.31, 0.28]);
-  }
-
-  const eyes = [];
-  for (const x of [-0.34, 0.34]) {
-    const eye = new THREE.Group();
-    const eyeScale = style === "cat" ? 0.76 : 1;
-    eye.position.set(x * (style === "cat" ? 0.82 : 0.93), style === "cat" ? 0.1 : 0.04, style === "cat" ? 0.43 : 0.625);
-    head.add(eye);
-    addSphere(eye, coat.innerEar, [0, 0, 0], [0.088 * eyeScale, 0.119 * eyeScale, 0.038]);
-    addSphere(eye, eyeWhite, [0, 0, 0.018], [0.069 * eyeScale, 0.1 * eyeScale, 0.035]);
-    addSphere(
-      eye,
-      cocoa,
-      [0, -0.003, 0.047],
-      style === "cat" ? [0.019, 0.059, 0.022] : [0.043, 0.071, 0.022]
-    );
-    addSphere(eye, highlight, [-0.014 * eyeScale, 0.033 * eyeScale, 0.067], [0.018 * eyeScale, 0.023 * eyeScale, 0.012]);
-    addSphere(eye, highlight, [0.018 * eyeScale, -0.028 * eyeScale, 0.066], [0.008, 0.011, 0.008]);
-    eyes.push(eye);
-  }
-
-  const noseY = style === "cat" ? -0.2 : style === "dog" ? -0.17 : -0.19;
-  const noseZ = style === "cat" ? 0.68 : style === "dog" ? 0.81 : 0.76;
-  if (style === "cat") {
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.07, 3), coat.nose);
-    nose.position.set(0, noseY, noseZ);
-    nose.rotation.z = Math.PI;
-    head.add(nose);
-  } else {
-    addSphere(head, coat.nose, [0, noseY, noseZ], [0.082, 0.056, 0.045]);
-  }
-  addCurve(
-    head,
-    [[0, noseY - 0.04, noseZ], [0, -0.32, 0.76], [-0.08, -0.35, 0.74]],
-    0.016,
-    cocoa
-  );
-  addCurve(
-    head,
-    [[0, noseY - 0.04, noseZ], [0, -0.32, 0.76], [0.08, -0.35, 0.74]],
-    0.016,
-    cocoa
-  );
-
-  if (style === "cat") {
-    for (const side of [-1, 1]) {
-      for (const offset of [-0.04, 0.08, 0.2]) {
-        addCurve(
-          head,
-          [
-            [side * 0.38, -0.2 + offset, 0.54],
-            [side * 0.59, -0.19 + offset, 0.49],
-            [side * 0.72, -0.17 + offset, 0.42]
-          ],
-          0.009,
-          cocoa
-        );
-      }
-    }
-    for (const side of [-1, 1]) {
-      addCurve(
-        head,
-        [[side * 0.2, 0.52, 0.36], [side * 0.34, 0.57, 0.32], [side * 0.47, 0.51, 0.29]],
-        0.025,
-        coat.innerEar
-      );
-    }
-  }
-
-  const tailPivot = new THREE.Group();
-  tailPivot.position.set(style === "cat" ? 0.4 : 0.51, style === "cat" ? -0.68 : -0.66, style === "cat" ? -0.3 : -0.37);
-  body.add(tailPivot);
-  if (style === "bunny") {
-    addSphere(tailPivot, coat.belly, [0.08, 0.12, 0], [0.19, 0.19, 0.19]);
-  } else if (style === "cat") {
-    addCurve(
-      tailPivot,
-      [[0, 0, 0], [0.24, 0.05, 0], [0.48, 0.25, 0.02], [0.52, 0.56, 0.04], [0.34, 0.77, 0.04]],
-      0.065,
-      coat.fur
-    );
-    addSphere(tailPivot, coat.fur, [0.34, 0.77, 0.04], [0.065, 0.065, 0.065]);
-  } else {
-    addCurve(
-      tailPivot,
-      [[0, 0, 0], [0.34, -0.08, -0.05], [0.52, 0.14, 0], [0.41, 0.41, 0.02]],
-      style === "dog" ? 0.13 : 0.095,
-      coat.fur
-    );
-    addSphere(tailPivot, coat.fur, [0.41, 0.41, 0.02], [0.1, 0.1, 0.1]);
-  }
-
-  const floorShadow = new THREE.Mesh(new THREE.CircleGeometry(0.83, 48), shadowMaterial);
-  floorShadow.raycast = () => {};
-  floorShadow.rotation.x = -Math.PI / 2;
-  floorShadow.position.set(0, -1.42, 0);
-  floorShadow.scale.set(1.15, 0.52, 1);
-  root.add(floorShadow);
-
-  return { root, body, head, tailPivot, ears, eyes, paws };
-}
-
-const pets = [];
 let selectedStyle = "cat";
 let petCount = 1;
+let petNodes = [];
 
-function rebuildPets() {
-  for (const pet of pets) {
-    scene.remove(pet.root);
-    pet.root.traverse((object) => {
-      if (object.geometry && !sharedGeometries.has(object.geometry)) {
-        object.geometry.dispose();
-      }
-    });
-  }
-  pets.length = 0;
-
-  const scale = petCount === 1 ? 1 : petCount === 2 ? 0.76 : 0.61;
-  const spacing = petCount === 1 ? 0 : petCount === 2 ? 0.82 : 1.08;
-  for (let index = 0; index < petCount; index += 1) {
-    const pet = createPet(selectedStyle);
-    pet.root.position.x = (index - (petCount - 1) / 2) * spacing;
-    pet.root.scale.setScalar(scale);
-    pet.phase = index * 1.2;
-    pet.nextBlink = 1.5 + Math.random() * 2.5;
-    pet.blink = 0;
-    pet.jump = 0;
-    pet.twitch = Math.random() * Math.PI * 2;
-    scene.add(pet.root);
-    pets.push(pet);
-  }
+function catArtwork(id, style = "cat") {
+  const fur = `fur-${id}`;
+  const lightFur = `light-fur-${id}`;
+  const innerEar = `inner-ear-${id}`;
+  const shadow = `shadow-${id}`;
+  return `
+    <defs>
+      <linearGradient id="${fur}" x1="0" y1="0" x2="0.82" y2="1">
+        <stop offset="0" stop-color="#f8c58a"/>
+        <stop offset=".58" stop-color="#e8a65f"/>
+        <stop offset="1" stop-color="#c97b43"/>
+      </linearGradient>
+      <linearGradient id="${lightFur}" x1="0" y1="0" x2=".35" y2="1">
+        <stop offset="0" stop-color="#fff5e8"/>
+        <stop offset="1" stop-color="#ead5bd"/>
+      </linearGradient>
+      <linearGradient id="${innerEar}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#f1b1a6"/>
+        <stop offset="1" stop-color="#d88785"/>
+      </linearGradient>
+      <radialGradient id="${shadow}">
+        <stop offset="0" stop-color="#62402e" stop-opacity=".2"/>
+        <stop offset="1" stop-color="#62402e" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="soft-shadow-${id}" x="-40%" y="-30%" width="180%" height="180%">
+        <feGaussianBlur stdDeviation="3"/>
+      </filter>
+    </defs>
+    <ellipse cx="120" cy="266" rx="66" ry="10" fill="url(#${shadow})" filter="url(#soft-shadow-${id})"/>
+    ${style === "bunny" ? `
+      <g class="tail-group bunny-tail">
+        <circle cx="182" cy="212" r="14" fill="#c5ad8d"/>
+        <circle cx="182" cy="210" r="11" fill="url(#${lightFur})"/>
+        <circle cx="177" cy="205" r="3" fill="#fff" fill-opacity=".72"/>
+      </g>` : style === "dog" ? `
+      <g class="tail-group dog-tail">
+        <path d="M151 210 C174 212 184 200 190 184 C195 170 202 162 212 164"
+          fill="none" stroke="#75533e" stroke-width="17" stroke-linecap="round"/>
+        <path d="M151 207 C173 209 182 198 187 183 C192 170 199 165 208 167"
+          fill="none" stroke="url(#${fur})" stroke-width="13" stroke-linecap="round"/>
+        <path d="M184 194 C189 187 190 181 194 175" fill="none"
+          stroke="#f2d1af" stroke-opacity=".58" stroke-width="2.5" stroke-linecap="round"/>
+      </g>` : `
+      <g class="tail-group">
+        <path d="M151 209 C182 213 193 197 188 176 C184 157 194 147 207 153"
+          fill="none" stroke="#bd7444" stroke-width="18" stroke-linecap="round"/>
+        <path d="M151 205 C179 207 188 193 183 177 C179 161 188 154 200 157"
+          fill="none" stroke="url(#${fur})" stroke-width="14" stroke-linecap="round"/>
+        <path d="M178 194 C184 188 184 181 181 175" fill="none"
+          stroke="#f8d3a6" stroke-opacity=".62" stroke-width="2.5" stroke-linecap="round"/>
+      </g>`}
+    <g class="body-group">
+        <ellipse cx="120" cy="215" rx="57" ry="63" fill="#bd7444"/>
+        <ellipse cx="120" cy="211" rx="55" ry="61" fill="url(#${fur})"/>
+      <ellipse cx="84" cy="225" rx="20" ry="27" transform="rotate(-23 84 225)" fill="#d58b50"/>
+      <ellipse cx="156" cy="225" rx="20" ry="27" transform="rotate(23 156 225)" fill="#d58b50"/>
+      <path d="M70 244 C70 235 77 230 86 232 C94 233 100 240 99 248
+        C98 255 91 259 82 257 C74 256 69 251 70 244Z" fill="url(#${lightFur})"/>
+      <path d="M121 247 C120 238 127 233 136 234 C145 235 151 241 150 249
+        C149 256 141 260 132 259 C125 258 121 254 121 247Z" fill="url(#${lightFur})"/>
+      <g class="front-paws">
+        <path d="M96 183 C92 197 93 219 94 239 C95 250 103 254 109 249
+          C114 245 112 237 112 228 L111 187Z" fill="#d78c50"/>
+        <path d="M97 241 C98 235 103 233 108 235 C114 236 117 241 115 247
+          C113 253 106 255 101 252 C98 250 96 246 97 241Z" fill="url(#${lightFur})"/>
+        <path d="M129 187 L128 228 C128 238 126 245 132 249 C139 254 147 250 148 241
+          C149 221 147 199 144 183Z" fill="#d78c50"/>
+        <path d="M126 242 C126 236 131 233 136 235 C142 236 145 241 143 247
+          C141 253 134 255 130 252 C127 250 125 246 126 242Z" fill="url(#${lightFur})"/>
+      </g>
+      <path d="M120 179 C139 179 149 193 149 211 C149 229 138 241 120 243
+        C102 241 91 229 91 211 C91 193 101 179 120 179Z"
+        fill="url(#${lightFur})"/>
+    </g>
+    <g class="head-group">
+      <g class="ears">
+        <g class="ear ear-left">
+          <path d="M76 90 C72 73 66 44 72 35 C77 28 85 43 94 52
+            C101 59 105 67 106 78Z" fill="#c47b49"/>
+          <path d="M79 79 C76 64 72 46 75 40 C79 40 85 53 91 59
+            C96 65 99 70 100 77Z" fill="url(#${innerEar})"/>
+          <path d="M77 46 C78 57 81 67 84 73" fill="none" stroke="#ffdfbd"
+            stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        </g>
+        <g class="ear ear-right">
+          <path d="M164 90 C168 73 174 44 168 35 C163 28 155 43 146 52
+            C139 59 135 67 134 78Z" fill="#c47b49"/>
+          <path d="M161 79 C164 64 168 46 165 40 C161 40 155 53 149 59
+            C144 65 141 70 140 77Z" fill="url(#${innerEar})"/>
+          <path d="M163 46 C162 57 159 67 156 73" fill="none" stroke="#ffdfbd"
+            stroke-opacity=".55" stroke-width="2" stroke-linecap="round"/>
+        </g>
+      </g>
+      <path d="M72 96 C72 70 91 56 120 56 C149 56 168 70 168 96
+        C168 124 152 154 120 157 C88 154 72 124 72 96Z"
+        fill="#bf7544" transform="translate(0 3)"/>
+      <path d="M73 94 C73 69 92 55 120 55 C148 55 167 69 167 94
+        C167 121 151 151 120 154 C89 151 73 121 73 94Z" fill="url(#${fur})"/>
+      <path d="M78 90 C83 69 101 61 119 61" fill="none" stroke="#ffe0bd"
+        stroke-opacity=".55" stroke-width="3" stroke-linecap="round"/>
+      <path d="M103 65 C107 62 111 60 115 59 M125 59 C130 60 134 62 137 65"
+        fill="none" stroke="#bf7544" stroke-opacity=".58" stroke-width="2.4"
+        stroke-linecap="round"/>
+      <g class="eyes">
+        <g class="eye eye-left">
+          <path d="M88 91 C91 83 101 81 107 87 C111 92 109 104 102 107
+            C94 110 87 102 88 91Z" fill="#fff5df"/>
+          <ellipse cx="100" cy="96" rx="5.6" ry="8.2" fill="#b77b35"/>
+          <ellipse cx="100" cy="96" rx="2.1" ry="6.4" fill="#30241e"/>
+          <ellipse cx="97.5" cy="92.5" rx="1.7" ry="2.2" fill="#fff"/>
+          <circle cx="102.5" cy="99.5" r="1" fill="#fff" fill-opacity=".85"/>
+        </g>
+        <g class="eye eye-right">
+          <path d="M132 87 C138 81 148 83 151 91 C152 102 145 110 137 107
+            C130 104 128 92 132 87Z" fill="#fff5df"/>
+          <ellipse cx="140" cy="96" rx="5.6" ry="8.2" fill="#b77b35"/>
+          <ellipse cx="140" cy="96" rx="2.1" ry="6.4" fill="#30241e"/>
+          <ellipse cx="137.5" cy="92.5" rx="1.7" ry="2.2" fill="#fff"/>
+          <circle cx="142.5" cy="99.5" r="1" fill="#fff" fill-opacity=".85"/>
+        </g>
+      </g>
+      <path d="M79 83 C85 78 92 78 98 80 M142 80 C148 78 155 79 161 84"
+        fill="none" stroke="#b56e40" stroke-width="2.3" stroke-linecap="round" opacity=".8"/>
+      <ellipse cx="103" cy="119" rx="17" ry="12" fill="url(#${lightFur})"/>
+      <ellipse cx="137" cy="119" rx="17" ry="12" fill="url(#${lightFur})"/>
+      <path d="M115 108 C116 105 124 105 125 108 C125 112 122 115 120 115
+        C118 115 115 112 115 108Z" fill="#b86e69"/>
+      <path d="M120 114 L120 119 M120 119 C116 124 112 124 109 122
+        M120 119 C124 124 128 124 131 122" fill="none" stroke="#68463a"
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M89 119 C76 116 68 115 60 117 M89 124 C77 125 71 127 65 131
+        M151 119 C164 116 172 115 180 117 M151 124 C163 125 169 127 175 131"
+        fill="none" stroke="#fff1df" stroke-opacity=".95" stroke-width="1.4"
+        stroke-linecap="round"/>
+      <g class="yawn-mouth">
+        <ellipse cx="120" cy="127" rx="7" ry="2" fill="#552f32"/>
+        <path d="M117 128 Q120 133 123 128" fill="#e68688"/>
+      </g>
+    </g>`;
 }
 
-rebuildPets();
+function bunnyArtwork(id) {
+  return catArtwork(id, "bunny")
+    .replaceAll("#f8c58a", "#fff4df")
+    .replaceAll("#e8a65f", "#e7d4b8")
+    .replaceAll("#c97b43", "#c5ad8d")
+    .replaceAll("#bd7444", "#c5ad8d")
+    .replaceAll("#d58b50", "#dfcaa9")
+    .replaceAll("#d78c50", "#dfcaa9")
+    .replaceAll("#c47b49", "#c5ad8d")
+    .replaceAll("#bf7544", "#bda382")
+    .replaceAll("#b77b35", "#916e47")
+    .replaceAll("#b56e40", "#ad9679")
+    .replaceAll(
+      '<g class="ears">',
+      '<g class="ears bunny-ears"><g class="bunny-ear-left"><path d="M88 78 C77 61 70 22 82 13 C95 5 107 48 109 75Z" fill="#c5ad8d"/><path d="M91 68 C83 48 78 24 83 20 C89 20 97 52 102 70Z" fill="#e7a5a1"/></g><g class="bunny-ear-right"><path d="M152 78 C163 61 170 22 158 13 C145 5 133 48 131 75Z" fill="#c5ad8d"/><path d="M149 68 C157 48 162 24 157 20 C151 20 143 52 138 70Z" fill="#e7a5a1"/></g></g><g class="face-ears-hidden">')
+    .replace("</g>\n      <path d=\"M72 96", "</g><path d=\"M72 96");
+}
 
-window.petApp.onSettings((settings) => {
-  if (!["cat", "bunny", "dog"].includes(settings.style) || ![1, 2, 3].includes(settings.count)) return;
-  if (selectedStyle === settings.style && petCount === settings.count) return;
+function dogArtwork(id) {
+  return catArtwork(id, "dog")
+    .replaceAll("#f8c58a", "#d9a270")
+    .replaceAll("#e8a65f", "#b77e53")
+    .replaceAll("#c97b43", "#81573f")
+    .replaceAll("#bd7444", "#81573f")
+    .replaceAll("#d58b50", "#a86e49")
+    .replaceAll("#d78c50", "#a86e49")
+    .replaceAll("#c47b49", "#81573f")
+    .replaceAll("#bf7544", "#81573f")
+    .replaceAll("#b77b35", "#795537")
+    .replaceAll("#b56e40", "#75533e")
+    .replaceAll("#b86e69", "#654337")
+    .replace(
+      '<g class="ears">',
+      '<g class="ears"><g class="ear ear-left"><path d="M82 75 C57 59 47 86 55 113 C60 132 76 139 90 120Z" fill="#81573f"/><path d="M79 82 C64 73 57 91 64 111 C68 122 77 124 84 113Z" fill="#d78f82"/></g><g class="ear ear-right"><path d="M158 75 C183 59 193 86 185 113 C180 132 164 139 150 120Z" fill="#81573f"/><path d="M161 82 C176 73 183 91 176 111 C172 122 163 124 156 113Z" fill="#d78f82"/></g></g><g class="original-ears">')
+    .replace(
+      '<path d="M115 108 C116 105 124 105 125 108 C125 112 122 115 120 115 C118 115 115 112 115 108Z" fill="#654337"/>',
+      '<path d="M113 108 C114 104 126 104 127 108 C127 113 123 116 120 116 C117 116 113 113 113 108Z" fill="#654337"/>'
+    )
+    .replace(
+      '<ellipse cx="103" cy="119" rx="17" ry="12" fill="url(#light-fur-' + id + ')"/>',
+      '<ellipse cx="103" cy="119" rx="20" ry="16" fill="url(#light-fur-' + id + ')"/>'
+    )
+    .replace(
+      '<g class="yawn-mouth">',
+      '<path d="M116 123 C118 126 122 126 124 123 C124 129 122 132 120 132 C117 131 116 128 116 123Z" fill="#d78f82"/><g class="yawn-mouth">'
+    );
+}
+
+const artworkFor = { cat: catArtwork, bunny: bunnyArtwork, dog: dogArtwork };
+
+function createPetElement(style, index) {
+  const pet = document.createElement("div");
+  pet.className = `pet pet-${style}`;
+  pet.dataset.style = style;
+  pet.dataset.index = String(index);
+  pet.setAttribute("role", "img");
+  pet.setAttribute("aria-label", petNames[style]);
+  pet.innerHTML = `<svg class="pet-art" viewBox="0 0 240 280" aria-hidden="true">${artworkFor[style](index)}</svg>`;
+  pet.style.setProperty("--pet-delay", `${index * -0.55}s`);
+  pet.style.setProperty("--pet-index", String(index));
+  return pet;
+}
+
+function rebuildPets() {
+  petNodes = [];
+  stage.replaceChildren();
+  for (let index = 0; index < petCount; index += 1) {
+    const pet = createPetElement(selectedStyle, index);
+    stage.append(pet);
+    petNodes.push(pet);
+    scheduleBehavior(pet, 800 + Math.random() * 1800);
+  }
+  stage.dataset.count = String(petCount);
+}
+
+function scheduleBehavior(pet, delay) {
+  window.setTimeout(() => {
+    if (!pet.isConnected) return;
+    const behavior = ["grooming", "stretching", "looking", "yawning"][
+      Math.floor(Math.random() * 4)
+    ];
+    pet.classList.add(`doing-${behavior}`);
+    const duration = behavior === "grooming" ? 1900 : behavior === "stretching" ? 1450 : 1350;
+    window.setTimeout(() => {
+      if (!pet.isConnected) return;
+      pet.classList.remove(`doing-${behavior}`);
+      scheduleBehavior(pet, 1400 + Math.random() * 2400);
+    }, duration);
+  }, delay);
+}
+
+function setSettings(settings) {
+  if (!styles.has(settings.style) || ![1, 2, 3].includes(settings.count)) return;
+  if (selectedStyle === settings.style && petCount === settings.count && petNodes.length) return;
   selectedStyle = settings.style;
   petCount = settings.count;
   rebuildPets();
-});
+}
+
+window.petApp.onSettings(setSettings);
+rebuildPets();
 
 const press = {
   timer: null,
@@ -443,39 +259,28 @@ const press = {
   hidden: false,
   pet: null
 };
-const longPressDelay = 750;
-const raycaster = new THREE.Raycaster();
-const pointer = new THREE.Vector2();
+const longPressDelay = 700;
 
-function petAtPoint(event) {
-  const bounds = canvas.getBoundingClientRect();
-  pointer.x = ((event.clientX - bounds.left) / bounds.width) * 2 - 1;
-  pointer.y = -((event.clientY - bounds.top) / bounds.height) * 2 + 1;
-  raycaster.setFromCamera(pointer, camera);
-  const hit = raycaster.intersectObjects(pets.map((pet) => pet.root), true)[0];
-  return hit ? pets.find((pet) => pet.root.getObjectById(hit.object.id)) : null;
-}
-
-canvas.addEventListener("pointerdown", (event) => {
+stage.addEventListener("pointerdown", (event) => {
   if (event.button !== 0) return;
-  const hitPet = petAtPoint(event);
-  if (!hitPet) return;
+  const pet = event.target.closest(".pet");
+  if (!pet) return;
   event.preventDefault();
-  canvas.setPointerCapture(event.pointerId);
+  stage.setPointerCapture(event.pointerId);
   press.startX = event.screenX;
   press.startY = event.screenY;
   press.active = true;
   press.dragging = false;
   press.hidden = false;
-  press.pet = hitPet;
+  press.pet = pet;
   press.timer = window.setTimeout(() => {
     press.hidden = true;
-    document.querySelector("#pet-status").textContent = "正在隐藏桌面宠物";
+    status.textContent = "正在隐藏桌面宠物";
     window.petApp.hide();
   }, longPressDelay);
 });
 
-canvas.addEventListener("pointermove", (event) => {
+stage.addEventListener("pointermove", (event) => {
   const dx = event.screenX - press.startX;
   const dy = event.screenY - press.startY;
   if (press.active && !press.hidden && !press.dragging && dx * dx + dy * dy > 64) {
@@ -485,8 +290,11 @@ canvas.addEventListener("pointermove", (event) => {
     window.petApp.startDrag();
   }
   if (press.active && press.dragging) window.petApp.moveDrag();
-  targetLook.x = (event.clientX / canvas.clientWidth - 0.5) * 0.24;
-  targetLook.y = (event.clientY / canvas.clientHeight - 0.5) * -0.13;
+  const bounds = stage.getBoundingClientRect();
+  const lookX = ((event.clientX - bounds.left) / bounds.width - 0.5) * 9;
+  const lookY = ((event.clientY - bounds.top) / bounds.height - 0.5) * 5;
+  stage.style.setProperty("--look-x", `${lookX}px`);
+  stage.style.setProperty("--look-y", `${lookY}px`);
 });
 
 function finishPointer(event) {
@@ -495,84 +303,24 @@ function finishPointer(event) {
   press.timer = null;
   if (press.dragging) {
     window.petApp.endDrag();
-  } else if (!press.hidden) {
-    if (press.pet) press.pet.jump = 1;
+  } else if (!press.hidden && press.pet) {
+    press.pet.classList.remove("doing-hop");
+    void press.pet.offsetWidth;
+    press.pet.classList.add("doing-hop");
   }
   press.active = false;
   press.dragging = false;
   press.pet = null;
-  if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+  if (stage.hasPointerCapture(event.pointerId)) stage.releasePointerCapture(event.pointerId);
 }
 
-canvas.addEventListener("pointerup", finishPointer);
-canvas.addEventListener("pointercancel", finishPointer);
-canvas.addEventListener("contextmenu", (event) => {
+stage.addEventListener("pointerup", finishPointer);
+stage.addEventListener("pointercancel", finishPointer);
+stage.addEventListener("contextmenu", (event) => {
   event.preventDefault();
   window.petApp.openMenu();
 });
 
-const clock = new THREE.Clock();
-let animationFrame;
-const targetLook = { x: 0, y: 0 };
-
-function resize() {
-  const { width, height } = canvas.getBoundingClientRect();
-  if (!width || !height) return;
-  renderer.setSize(width, height, false);
-  camera.aspect = width / height;
-  camera.updateProjectionMatrix();
-}
-
-const resizeObserver = new ResizeObserver(resize);
-resizeObserver.observe(canvas);
-resize();
-
-function animate() {
-  animationFrame = requestAnimationFrame(animate);
-  const delta = Math.min(clock.getDelta(), 0.05);
-  const elapsed = clock.elapsedTime;
-  for (const pet of pets) {
-    const motion = elapsed + pet.phase;
-    pet.nextBlink -= delta;
-    if (pet.nextBlink <= 0) {
-      pet.blink = 1;
-      pet.nextBlink = 2.2 + Math.random() * 3.2;
-    }
-    pet.blink = Math.max(0, pet.blink - delta * 9);
-    for (const eye of pet.eyes) eye.scale.y = Math.max(0.08, 1 - pet.blink * 0.94);
-
-    pet.jump = Math.max(0, pet.jump - delta * 2.1);
-    const jumpHeight = Math.sin((1 - pet.jump) * Math.PI) * pet.jump * 0.65;
-    pet.root.position.y = -0.07 + Math.sin(motion * 1.7) * 0.035 + jumpHeight;
-    pet.body.scale.y = 1 + Math.sin(motion * 2.4) * 0.014;
-    pet.body.position.y = Math.sin(motion * 2.4) * 0.012;
-    pet.head.rotation.y += (Math.sin(motion * 0.65) * 0.07 + targetLook.x - pet.head.rotation.y) * delta * 2.5;
-    pet.head.rotation.z = Math.sin(motion * 1.1) * 0.018 + targetLook.y;
-    pet.tailPivot.rotation.x = Math.sin(motion * 2.1) * 0.3;
-    pet.tailPivot.rotation.z = Math.sin(motion * 1.6) * 0.2;
-    for (const ear of pet.ears) {
-      const idle = Math.sin(motion * (ear.floppy ? 2.3 : 1.4) + pet.twitch) * (ear.floppy ? 0.04 : 0.025);
-      const twitch = pet.nextBlink < 0.2 ? Math.sin(motion * 18) * 0.12 : 0;
-      ear.pivot.rotation.z = -ear.side * (idle + twitch);
-    }
-    for (const paw of pet.paws) {
-      paw.mesh.rotation.z =
-        paw.side * (0.035 * Math.sin(motion * 1.8 + paw.side) + Math.max(0, pet.jump) * 0.16);
-    }
-  }
-  renderer.render(scene, camera);
-}
-
-animate();
-
 window.addEventListener("beforeunload", () => {
-  cancelAnimationFrame(animationFrame);
-  resizeObserver.disconnect();
-  renderer.dispose();
-  furTexture.dispose();
-  shadowTexture.dispose();
-  for (const geometry of sharedGeometries) geometry.dispose();
-  for (const material of [...Object.values(coats).flatMap(Object.values), cocoa, highlight, eyeWhite, shadowMaterial]) {
-    material.dispose();
-  }
+  if (press.timer) window.clearTimeout(press.timer);
 });
