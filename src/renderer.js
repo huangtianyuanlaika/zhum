@@ -30,7 +30,8 @@ scene.add(fillLight);
 const sphereGeometry = new THREE.SphereGeometry(1, 32, 24);
 const catEarGeometry = new THREE.ConeGeometry(0.31, 0.63, 8);
 const bunnyEarGeometry = new THREE.ConeGeometry(0.2, 0.76, 8);
-const sharedGeometries = new Set([sphereGeometry, catEarGeometry, bunnyEarGeometry]);
+const furStrandGeometry = new THREE.ConeGeometry(1, 1, 3);
+const sharedGeometries = new Set([sphereGeometry, catEarGeometry, bunnyEarGeometry, furStrandGeometry]);
 const cocoa = new THREE.MeshStandardMaterial({ color: 0x604331, roughness: 0.62 });
 const highlight = new THREE.MeshBasicMaterial({ color: 0xffffff });
 const eyeWhite = new THREE.MeshStandardMaterial({ color: 0xfff8ed, roughness: 0.32 });
@@ -43,7 +44,7 @@ furTextureContext.fillRect(0, 0, 256, 256);
 for (let strand = 0; strand < 1100; strand += 1) {
   const x = Math.random() * 256;
   const y = Math.random() * 256;
-  furTextureContext.strokeStyle = `rgba(105, 76, 51, ${0.06 + Math.random() * 0.09})`;
+  furTextureContext.strokeStyle = `rgba(105, 76, 51, ${0.015 + Math.random() * 0.035})`;
   furTextureContext.lineWidth = 0.4 + Math.random() * 0.6;
   furTextureContext.beginPath();
   furTextureContext.moveTo(x, y);
@@ -89,21 +90,31 @@ function createFurMaterial(color) {
   });
 }
 
+function createFiberMaterial(color) {
+  return new THREE.MeshStandardMaterial({
+    color: new THREE.Color(color).multiplyScalar(0.92),
+    roughness: 1
+  });
+}
+
 const coats = {
   cat: {
-    fur: createFurMaterial(0xffd18c),
-    belly: createFurMaterial(0xffe6bd),
-    innerEar: new THREE.MeshStandardMaterial({ color: 0xf29a83, roughness: 0.76 }),
-    nose: new THREE.MeshStandardMaterial({ color: 0xed928a, roughness: 0.5 })
+    fur: createFurMaterial(0xd38a4b),
+    fiber: createFiberMaterial(0xd38a4b),
+    belly: createFurMaterial(0xf0e3d1),
+    innerEar: new THREE.MeshStandardMaterial({ color: 0xc98a86, roughness: 0.76 }),
+    nose: new THREE.MeshStandardMaterial({ color: 0xb97672, roughness: 0.5 })
   },
   bunny: {
     fur: createFurMaterial(0xf2e5d1),
+    fiber: createFiberMaterial(0xf2e5d1),
     belly: createFurMaterial(0xfff4e3),
     innerEar: new THREE.MeshStandardMaterial({ color: 0xe8999b, roughness: 0.72 }),
     nose: new THREE.MeshStandardMaterial({ color: 0xe99398, roughness: 0.5 })
   },
   dog: {
     fur: createFurMaterial(0xd79a5e),
+    fiber: createFiberMaterial(0xd79a5e),
     belly: createFurMaterial(0xf3ddbd),
     innerEar: new THREE.MeshStandardMaterial({ color: 0xb97858, roughness: 0.76 }),
     nose: new THREE.MeshStandardMaterial({ color: 0x59463c, roughness: 0.48 })
@@ -127,6 +138,38 @@ function addCurve(parent, points, radius, material) {
   return mesh;
 }
 
+function addFur(parent, center, radii, material, count) {
+  const strands = new THREE.InstancedMesh(furStrandGeometry, material, count);
+  const position = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const rotation = new THREE.Quaternion();
+  const scale = new THREE.Vector3();
+  const matrix = new THREE.Matrix4();
+  const up = new THREE.Vector3(0, 1, 0);
+
+  for (let index = 0; index < count; index += 1) {
+    const vertical = Math.random() * 2 - 1;
+    const angle = Math.random() * Math.PI * 2;
+    const horizontal = Math.sqrt(1 - vertical * vertical);
+    const x = horizontal * Math.cos(angle);
+    const z = horizontal * Math.sin(angle);
+    normal.set(x / radii[0], vertical / radii[1], z / radii[2]).normalize();
+    position.set(
+      center[0] + x * radii[0],
+      center[1] + vertical * radii[1],
+      center[2] + z * radii[2]
+    ).addScaledVector(normal, 0.012);
+    rotation.setFromUnitVectors(up, normal);
+    scale.set(0.0012 + Math.random() * 0.0008, 0.012 + Math.random() * 0.016, 0.0012 + Math.random() * 0.0008);
+    matrix.compose(position, rotation, scale);
+    strands.setMatrixAt(index, matrix);
+  }
+  strands.instanceMatrix.needsUpdate = true;
+  strands.frustumCulled = false;
+  parent.add(strands);
+  return strands;
+}
+
 function createPet(style) {
   const coat = coats[style];
   const root = new THREE.Group();
@@ -134,19 +177,56 @@ function createPet(style) {
 
   const body = new THREE.Group();
   root.add(body);
-  addSphere(body, coat.fur, [0, -0.56, 0], [0.75, 0.84, 0.6]);
-  addSphere(body, coat.belly, [0, -0.68, 0.51], [0.46, 0.55, 0.12]);
+  const bodyRadii = style === "cat" ? [0.66, 0.86, 0.46] : [0.75, 0.84, 0.6];
+  addSphere(body, coat.fur, [0, -0.56, 0], bodyRadii);
+  addFur(body, [0, -0.56, 0], bodyRadii, coat.fiber, style === "cat" ? 1300 : 700);
+  if (style === "cat") {
+    addSphere(body, coat.fur, [0, -0.12, 0.03], [0.4, 0.5, 0.38]);
+    addSphere(body, coat.belly, [0, -0.32, 0.4], [0.28, 0.4, 0.08]);
+  } else {
+    addSphere(body, coat.belly, [0, -0.68, 0.51], [0.46, 0.55, 0.12]);
+  }
+
   const paws = [];
-  for (const x of [-0.43, 0.43]) {
-    const paw = addSphere(body, coat.belly, [x, -1.12, 0.13], [0.3, 0.19, 0.34]);
-    paw.rotation.z = x < 0 ? -0.12 : 0.12;
-    paws.push(paw);
+  if (style === "cat") {
+    for (const side of [-1, 1]) {
+      addSphere(body, coat.fur, [side * 0.38, -0.83, -0.08], [0.24, 0.37, 0.28]);
+      const leg = new THREE.Group();
+      leg.position.set(side * 0.27, -0.83, 0.42);
+      body.add(leg);
+      addSphere(leg, coat.fur, [0, -0.2, 0], [0.14, 0.35, 0.15]);
+      const paw = addSphere(leg, coat.belly, [0, -0.48, 0.06], [0.16, 0.12, 0.2]);
+      paws.push({ mesh: leg, side });
+      for (const toe of [-1, 0, 1]) {
+        addCurve(
+          leg,
+          [[toe * 0.055, -0.45, 0.235], [toe * 0.055, -0.51, 0.23]],
+          0.006,
+          coat.innerEar
+        );
+      }
+      addFur(leg, [0, -0.2, 0], [0.14, 0.35, 0.15], coat.fiber, 80);
+      paw.castShadow = true;
+
+      const rearLowerLeg = addSphere(body, coat.fur, [side * 0.45, -1.1, 0.12], [0.15, 0.29, 0.15]);
+      const rearPaw = addSphere(body, coat.belly, [side * 0.45, -1.34, 0.2], [0.17, 0.11, 0.19]);
+      rearLowerLeg.castShadow = true;
+      rearPaw.castShadow = true;
+    }
+  } else {
+    for (const x of [-0.43, 0.43]) {
+      const paw = addSphere(body, coat.belly, [x, -1.12, 0.13], [0.3, 0.19, 0.34]);
+      paw.rotation.z = x < 0 ? -0.12 : 0.12;
+      paws.push({ mesh: paw, side: x < 0 ? -1 : 1 });
+    }
   }
 
   const head = new THREE.Group();
-  head.position.set(0, 0.37, 0.04);
+  head.position.set(0, style === "cat" ? 0.41 : 0.37, 0.04);
   root.add(head);
-  addSphere(head, coat.fur, [0, 0, 0], [0.91, 0.76, 0.68]);
+  const headRadii = style === "cat" ? [0.65, 0.54, 0.49] : [0.91, 0.76, 0.68];
+  addSphere(head, coat.fur, [0, 0, 0], headRadii);
+  addFur(head, [0, 0, 0], headRadii, coat.fiber, style === "cat" ? 1100 : 600);
 
   const ears = [];
   for (const side of [-1, 1]) {
@@ -200,7 +280,12 @@ function createPet(style) {
     }
   }
 
-  if (style === "dog") {
+  if (style === "cat") {
+    for (const side of [-1, 1]) {
+      addSphere(head, coat.belly, [side * 0.14, -0.22, 0.48], [0.19, 0.14, 0.14]);
+    }
+    addSphere(head, coat.belly, [0, -0.08, 0.5], [0.25, 0.14, 0.08]);
+  } else if (style === "dog") {
     for (const side of [-1, 1]) {
       addSphere(head, coat.belly, [side * 0.17, -0.24, 0.64], [0.29, 0.2, 0.18]);
     }
@@ -211,19 +296,32 @@ function createPet(style) {
   const eyes = [];
   for (const x of [-0.34, 0.34]) {
     const eye = new THREE.Group();
-    eye.position.set(x * 0.93, 0.04, 0.625);
+    const eyeScale = style === "cat" ? 0.76 : 1;
+    eye.position.set(x * (style === "cat" ? 0.82 : 0.93), style === "cat" ? 0.1 : 0.04, style === "cat" ? 0.43 : 0.625);
     head.add(eye);
-    addSphere(eye, coat.innerEar, [0, 0, 0], [0.088, 0.119, 0.038]);
-    addSphere(eye, eyeWhite, [0, 0, 0.018], [0.069, 0.1, 0.035]);
-    addSphere(eye, cocoa, [0, -0.003, 0.047], [0.043, 0.071, 0.022]);
-    addSphere(eye, highlight, [-0.014, 0.033, 0.067], [0.018, 0.023, 0.012]);
-    addSphere(eye, highlight, [0.018, -0.028, 0.066], [0.008, 0.011, 0.008]);
+    addSphere(eye, coat.innerEar, [0, 0, 0], [0.088 * eyeScale, 0.119 * eyeScale, 0.038]);
+    addSphere(eye, eyeWhite, [0, 0, 0.018], [0.069 * eyeScale, 0.1 * eyeScale, 0.035]);
+    addSphere(
+      eye,
+      cocoa,
+      [0, -0.003, 0.047],
+      style === "cat" ? [0.019, 0.059, 0.022] : [0.043, 0.071, 0.022]
+    );
+    addSphere(eye, highlight, [-0.014 * eyeScale, 0.033 * eyeScale, 0.067], [0.018 * eyeScale, 0.023 * eyeScale, 0.012]);
+    addSphere(eye, highlight, [0.018 * eyeScale, -0.028 * eyeScale, 0.066], [0.008, 0.011, 0.008]);
     eyes.push(eye);
   }
 
-  const noseY = style === "dog" ? -0.17 : -0.19;
-  const noseZ = style === "dog" ? 0.81 : 0.76;
-  addSphere(head, coat.nose, [0, noseY, noseZ], [0.082, 0.056, 0.045]);
+  const noseY = style === "cat" ? -0.2 : style === "dog" ? -0.17 : -0.19;
+  const noseZ = style === "cat" ? 0.68 : style === "dog" ? 0.81 : 0.76;
+  if (style === "cat") {
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.07, 3), coat.nose);
+    nose.position.set(0, noseY, noseZ);
+    nose.rotation.z = Math.PI;
+    head.add(nose);
+  } else {
+    addSphere(head, coat.nose, [0, noseY, noseZ], [0.082, 0.056, 0.045]);
+  }
   addCurve(
     head,
     [[0, noseY - 0.04, noseZ], [0, -0.32, 0.76], [-0.08, -0.35, 0.74]],
@@ -239,13 +337,13 @@ function createPet(style) {
 
   if (style === "cat") {
     for (const side of [-1, 1]) {
-      for (const offset of [-0.04, 0.08]) {
+      for (const offset of [-0.04, 0.08, 0.2]) {
         addCurve(
           head,
           [
-            [side * 0.44, -0.2 + offset, 0.61],
-            [side * 0.67, -0.19 + offset, 0.61],
-            [side * 0.83, -0.17 + offset, 0.58]
+            [side * 0.38, -0.2 + offset, 0.54],
+            [side * 0.59, -0.19 + offset, 0.49],
+            [side * 0.72, -0.17 + offset, 0.42]
           ],
           0.009,
           cocoa
@@ -263,10 +361,18 @@ function createPet(style) {
   }
 
   const tailPivot = new THREE.Group();
-  tailPivot.position.set(0.51, -0.66, -0.37);
+  tailPivot.position.set(style === "cat" ? 0.4 : 0.51, style === "cat" ? -0.68 : -0.66, style === "cat" ? -0.3 : -0.37);
   body.add(tailPivot);
   if (style === "bunny") {
     addSphere(tailPivot, coat.belly, [0.08, 0.12, 0], [0.19, 0.19, 0.19]);
+  } else if (style === "cat") {
+    addCurve(
+      tailPivot,
+      [[0, 0, 0], [0.24, 0.05, 0], [0.48, 0.25, 0.02], [0.52, 0.56, 0.04], [0.34, 0.77, 0.04]],
+      0.065,
+      coat.fur
+    );
+    addSphere(tailPivot, coat.fur, [0.34, 0.77, 0.04], [0.065, 0.065, 0.065]);
   } else {
     addCurve(
       tailPivot,
@@ -449,8 +555,9 @@ function animate() {
       const twitch = pet.nextBlink < 0.2 ? Math.sin(motion * 18) * 0.12 : 0;
       ear.pivot.rotation.z = -ear.side * (idle + twitch);
     }
-    for (const [index, paw] of pet.paws.entries()) {
-      paw.rotation.z = (index === 0 ? -1 : 1) * (0.12 + Math.max(0, pet.jump) * 0.25);
+    for (const paw of pet.paws) {
+      paw.mesh.rotation.z =
+        paw.side * (0.035 * Math.sin(motion * 1.8 + paw.side) + Math.max(0, pet.jump) * 0.16);
     }
   }
   renderer.render(scene, camera);

@@ -1,6 +1,6 @@
 {
   "name": "zhum-desktop-pet",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A small 3D desktop companion that stays in its own floating window.",
   "desktopName": "zhum-desktop-pet",
   "homepage": "https://github.com/huangtianyuanlaika/zhum",
