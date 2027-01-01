@@ -4,12 +4,13 @@
 
 ## 下载安装（无需安装 Node.js）
 
-打开仓库的 [Releases 页面](https://github.com/huangtianyuanlaika/zhum/releases/latest)，下载对应系统的安装包：
+**最新版本：v1.1.0**
 
-- Windows：运行 `.exe` 安装程序，按提示完成安装。
-- Linux：下载 `.deb` 安装包，用系统软件安装器打开。
+- [Windows x64 安装器（.exe）](https://github.com/huangtianyuanlaika/zhum/releases/download/v1.1.0/Zhum-Desktop-Pet-1.1.0-Windows-x64.exe)：下载后运行，按提示完成安装。
+- [Linux x64 安装包（.deb）](https://github.com/huangtianyuanlaika/zhum/releases/download/v1.1.0/Zhum-Desktop-Pet-1.1.0-Linux-amd64.deb)：下载后用系统软件安装器打开。
+- [查看所有版本及更新说明](https://github.com/huangtianyuanlaika/zhum/releases)
 
-安装包已包含应用运行所需的 Electron 和程序文件，不需要另外安装 Node.js、npm 或 Three.js。
+安装包已包含应用运行所需的程序文件，不需要另外安装 Node.js、npm 或 Three.js。Linux 软件包管理器可能会按系统配置自动安装运行所需的系统库。
 
 ## 开发运行
 
